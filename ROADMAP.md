@@ -5,6 +5,8 @@ Proposed next steps, in suggested order. Nothing here is built yet; ideas and is
 ## Phase 1 · Correctness
 1. **Validate on a real export** (a small billing account is enough): run steps 00–11, confirm the
    `cost_at_list` column, credit-type names and SKU wording, then record it under "Status" in the README.
+   (A small account on Basic support validates the billing SQL; the Recommender export in phase 4 needs
+   a higher support tier.)
 2. **Allocate spend-based commitment fees** (optional) to vCPU and RAM in proportion to list cost.
    Today they are not allocated, so unit cost reads low where they are used.
 3. **Document newer credit types** (spend-based commitment changes, fee-offset rows) and which
@@ -42,6 +44,9 @@ waste cost = (allocated − p95 used) × unit cost. Sources, no-code first:
     (negative amounts = savings). History starts when the organisation opts in (backfill is possible
     only after that); report the latest snapshot. Data passes through a global region: check data
     residency rules first. Adds a "potential savings by business unit" view (join on project number).
+    **Needs a Standard, Enhanced or Premium support package:** on Basic support only committed use
+    discount recommendations are exported. Recommendations are free (except Firewall Insights); the
+    BigQuery storage and queries are small.
 17. **Waste checks from Cloud Asset Inventory** (scheduled export to BigQuery): unattached disks, reserved
     but unused IP addresses, stopped VMs still carrying disks or IPs, resources missing the business-unit
     or environment label, each priced with the unit cost.
