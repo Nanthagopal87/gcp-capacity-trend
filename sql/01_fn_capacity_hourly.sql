@@ -5,6 +5,11 @@
 -- (e.g. 4 vCPUs running the whole hour = 14,400 core-seconds / 3600 = 4).
 -- "Allocated" therefore means "billed while running": stopped VMs bill no vCPU/RAM; disks bill always.
 --
+-- Cost: the same rows also carry their charge, so cost and capacity match by construction (used for
+-- unit cost). gross_cost = `cost` (after contract pricing, before credits); list_cost = `cost_at_list`;
+-- credits = sum of the credits array (negative); net_cost = gross_cost + credits. Commitment fees are
+-- separate SKUs and are NOT here: see cost_daily (08-10).
+--
 -- Reads only export partitions from (start_date - EXPORT_LAG_DAYS) onward, so callers control cost.
 
 CREATE OR REPLACE TABLE FUNCTION `${TARGET_DATASET}.capacity_hourly`(start_date DATE, end_date DATE) AS
@@ -21,7 +26,10 @@ WITH base AS (
     )                                                                                   AS gke_cluster,
     sku.description                                                                     AS sku_description,
     usage.unit                                                                          AS usage_unit,
-    usage.amount                                                                        AS usage_amount
+    usage.amount                                                                        AS usage_amount,
+    cost                                                                                AS cost,
+    cost_at_list                                                                        AS cost_at_list,
+    (SELECT IFNULL(SUM(c.amount), 0) FROM UNNEST(credits) AS c)                         AS credit_amount
   FROM `${BILLING_TABLE}`
   WHERE _PARTITIONTIME >= TIMESTAMP(DATE_SUB(start_date, INTERVAL ${EXPORT_LAG_DAYS} DAY))
     AND DATE(usage_start_time, '${TIMEZONE}') BETWEEN start_date AND end_date
@@ -65,7 +73,11 @@ SELECT
   machine_family,
   is_spot,
   metric,
-  SUM(IF(metric = 'vcpu', usage_amount, usage_amount / POW(1024, 3)) / 3600) AS allocated
+  SUM(IF(metric = 'vcpu', usage_amount, usage_amount / POW(1024, 3)) / 3600) AS allocated,
+  SUM(cost)                                                   AS gross_cost,
+  SUM(cost_at_list)                                           AS list_cost,
+  SUM(credit_amount)                                          AS credits,
+  SUM(cost + credit_amount)                                   AS net_cost
 FROM classified
 WHERE metric IS NOT NULL
 GROUP BY usage_hour, usage_date, project_id, bu, environment, region, gke_cluster,

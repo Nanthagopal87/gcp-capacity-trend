@@ -13,11 +13,15 @@ are safe.
 
 ## Cost control
 
-- The table function only reads export partitions from `start_date − EXPORT_LAG_DAYS`
-  (`_PARTITIONTIME` filter). A daily run scans roughly `REPROCESS_DAYS + EXPORT_LAG_DAYS` days of export.
+- The table function and the cost procedure only read export partitions from
+  `start_date − EXPORT_LAG_DAYS` (`_PARTITIONTIME` filter). A daily run scans roughly
+  `REPROCESS_DAYS + EXPORT_LAG_DAYS` days of export, twice (capacity and cost).
+- In the **first 7 days of each month** the window widens to the start of the previous month, so late
+  credits and corrections for the closed month are picked up: those runs scan about 5–6 weeks.
 - Dry-run before the backfill to see the bytes:
   `bq query --use_legacy_sql=false --dry_run "SELECT * FROM \`<target>.capacity_hourly\`(DATE '2025-01-01', CURRENT_DATE())"`
-- Large exports: backfill one month at a time (`CALL load_capacity(DATE '2025-01-01', DATE '2025-01-31')`, …).
+- Large exports: backfill one month at a time (`CALL load_capacity(DATE '2025-01-01', DATE '2025-01-31')`,
+  then the same dates for `load_cost`, …).
 - Dashboards read the small result tables and views, never the export.
 
 ## If your export table is not partitioned on `_PARTITIONTIME`

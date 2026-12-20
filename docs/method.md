@@ -67,3 +67,37 @@ under the Kubernetes Engine service and is not included.
 - Hourly granularity smooths short spikes. For minute-level peaks use Cloud Monitoring instead.
 - Reconcile once: `07_checks.sql (b)` against a live count of running instances. Expect the billing
   figure to be close to, and usually slightly below, the live count (it is an hourly average).
+
+## Cost and unit cost
+
+The detailed export carries the charge on every row: the same data as the invoice, broken down by
+resource and hour.
+
+| Field | Use |
+|---|---|
+| `cost` | Charge after contract pricing, before credits → `gross_cost` |
+| `cost_at_list` | Same usage at list price → `list_cost` (discount vs list) |
+| `credits[]` | Negative amounts by `type`: committed use, sustained use, discounts, promotions, free tier |
+| `cost_type` | `regular`, `tax`, `adjustment`, `rounding_error` (only `regular` is tied to resources) |
+| `invoice.month`, `currency` | Invoice matching; one currency per billing account |
+
+**Net cost = `cost` + sum of credits.** Two places use it:
+
+1. **`capacity_daily`** carries the cost of exactly the rows counted as capacity (same classification),
+   so `net_cost ÷ (avg_allocated × 24)` is the cost per vCPU-hour or GiB-hour with no mismatch.
+2. **`cost_daily`** covers every service, for the cost trend and for matching the invoice. Credits are
+   split by type so you can see how much committed use, sustained use and discounts save.
+
+**Unit cost (`v_unit_cost`)** = (resource net cost + commitment fees) ÷ unit-hours, per period.
+Per month = per hour × 730. Committed use discounts appear twice in the data: a credit on the usage
+rows (lowers net cost) and a separate fee SKU (the commitment you pay). Adding the fee back gives the
+real effective price. Resource-based fees name their resource ("Cpu", "Ram") and are allocated to that
+metric org-wide; spend-based fees don't and are left unallocated (decide your own rule if they are
+large). VM vs GKE node unit cost therefore excludes fees.
+
+What to read from it: is the cost per vCPU-hour falling as usage grows (better discounts, cheaper
+machine families), and how far below list price you are (`discount_vs_list`).
+
+Caveats: credits and corrections keep arriving until the invoice is final (early next month); usage
+dates near month ends can belong to either invoice month (use `v_cost_invoice_month` to match the
+invoice); GKE pod or namespace cost needs GKE cost allocation turned on and is not modelled here.

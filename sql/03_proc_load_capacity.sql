@@ -12,12 +12,18 @@ BEGIN
   WHERE usage_date BETWEEN start_date AND end_date;
 
   INSERT INTO `${TARGET_DATASET}.capacity_daily`
+    (usage_date, project_id, bu, environment, region, gke_cluster, workload_type, machine_family,
+     is_spot, metric, avg_allocated, peak_allocated, loaded_at, gross_cost, list_cost, credits, net_cost)
   SELECT
     usage_date, project_id, bu, environment, region, gke_cluster, workload_type,
     machine_family, is_spot, metric,
     SUM(allocated) / 24      AS avg_allocated,
     MAX(allocated)           AS peak_allocated,
-    CURRENT_TIMESTAMP()      AS loaded_at
+    CURRENT_TIMESTAMP()      AS loaded_at,
+    SUM(gross_cost)          AS gross_cost,
+    SUM(list_cost)           AS list_cost,
+    SUM(credits)             AS credits,
+    SUM(net_cost)            AS net_cost
   FROM hourly
   GROUP BY usage_date, project_id, bu, environment, region, gke_cluster, workload_type,
            machine_family, is_spot, metric;
@@ -26,6 +32,7 @@ BEGIN
   WHERE usage_date BETWEEN start_date AND end_date;
 
   INSERT INTO `${TARGET_DATASET}.capacity_org_daily`
+    (usage_date, scope, metric, avg_allocated, peak_allocated, peak_hour, loaded_at)
   WITH per_hour AS (
     SELECT usage_date, usage_hour, scope, metric, SUM(allocated) AS hour_total
     FROM hourly, UNNEST(['all', workload_type]) AS scope
