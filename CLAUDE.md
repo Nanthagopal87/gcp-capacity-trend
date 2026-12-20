@@ -16,7 +16,7 @@ dependency beyond the Python standard library.
    account IDs, label values, SKU lists, numbers, IPs, emails or organisation names in any tracked
    file. `config.env`, `out/` and `*.local.*` are git-ignored: keep it that way.
 2. **Generic wording.** Docs and comments describe "an organisation" / "your export". Never name or
-   hint at any employer, customer or internal system. Example data must be invented and labelled so.
+   hint at any employer, customer or internal system. Example data must be invented and labelled so (the dashboard preview keeps its "Illustrative data" banner).
 3. **Don't claim validation that hasn't happened.** The SQL is written against the documented export
    schema; it has not yet been run on a real export. Say "validated" only after a real run (step 00
    + checks in 07), and record it in the README.
@@ -40,6 +40,7 @@ dependency beyond the Python standard library.
 | `render.py`, `render.ps1`, `render.sh` | Three equivalent renderers (Windows, PowerShell-only laptops, bash/Cloud Shell) |
 | `tests/test_render.py` | Standard-library tests for the renderers |
 | `docs/` | `method.md` (why ÷ 3600, peaks), `scheduling.md` (cost, schedule), `looker-studio.md` |
+| `examples/dashboard-preview.html` | Self-contained mock-up of the Looker Studio report (generated data, no external scripts); screenshots `dashboard-preview-*.jpg` |
 
 ## Design invariants (keep these true when changing SQL)
 

@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacity trend: dashboard preview (illustrative data)</title>
+<!--
+  gcp-capacity-trend · dashboard preview
+  A mock-up of the Looker Studio report built on v_capacity_trend_org and v_capacity_trend_breakdown.
+  ALL NUMBERS ARE GENERATED (invented organisation, business units and clusters). Self-contained:
+  no external scripts, fonts or network calls. Open the file in any browser.
+-->
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface-1: #ffffff;
+    --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --other: #b4b4b4;
+    --banner-bg: #fff4dc; --banner-ink: #5c4300;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --other: #5f5f5f;
+      --banner-bg: #3a2e10; --banner-ink: #f3d58c;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --other: #5f5f5f;
+    --banner-bg: #3a2e10; --banner-ink: #f3d58c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page); color: var(--text-primary);
+    min-height: 100vh; padding: 20px 24px 40px; font-size: 14px; line-height: 1.4;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  header h1 { font-size: 20px; font-weight: 600; margin: 0 0 2px; }
+  header p { margin: 0; color: var(--text-secondary); }
+  .banner {
+    margin: 12px 0 16px; padding: 8px 12px; border-radius: 8px;
+    background: var(--banner-bg); color: var(--banner-ink); font-size: 13px;
+  }
+  .filters {
+    display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end;
+    padding: 12px 16px; background: var(--surface-1); border: 1px solid var(--ring);
+    border-radius: 12px; margin-bottom: 16px;
+  }
+  .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+  .filters select {
+    font: inherit; font-size: 14px; color: var(--text-primary); background: var(--surface-1);
+    border: 1px solid var(--axis); border-radius: 8px; padding: 6px 28px 6px 10px; min-width: 150px;
+  }
+  .filters .spacer { flex: 1; }
+  .filters button, .tbl-btn {
+    font: inherit; font-size: 13px; color: var(--text-primary); background: transparent;
+    border: 1px solid var(--axis); border-radius: 8px; padding: 6px 10px; cursor: pointer;
+  }
+  .filters button:hover, .tbl-btn:hover { background: var(--grid); }
+  .tiles { display: grid; grid-template-columns: 1.6fr repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
+  .tile .lbl { font-size: 12px; color: var(--text-secondary); }
+  .tile .val { font-size: 26px; font-weight: 600; margin-top: 4px; }
+  .tile.hero .val { font-size: 52px; line-height: 1.05; }
+  .tile .sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--ring); border-radius: 12px;
+    padding: 14px 16px 10px; margin-bottom: 12px; position: relative; min-width: 0;
+  }
+  .card.full { grid-column: 1 / -1; }
+  .card-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+  .card h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .card .subtitle { font-size: 12px; color: var(--text-secondary); margin: 2px 0 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .legend i.line { height: 2px; width: 14px; border-radius: 1px; }
+  .chart { width: 100%; }
+  .chart svg { display: block; overflow: visible; }
+  .chart text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .note { font-size: 12px; color: var(--text-secondary); margin: 6px 0 2px; }
+  table.tv { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  table.tv th, table.tv td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+  table.tv th:first-child, table.tv td:first-child { text-align: left; }
+  table.tv th { color: var(--text-secondary); font-weight: 500; }
+  .tv-wrap { max-height: 260px; overflow: auto; }
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 10; display: none;
+    background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--ring);
+    border-radius: 8px; padding: 8px 10px; font-size: 12px; min-width: 150px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  }
+  .tooltip .t-title { color: var(--text-secondary); margin-bottom: 4px; }
+  .tooltip .row { display: flex; align-items: center; gap: 6px; }
+  .tooltip .row b { font-weight: 600; min-width: 56px; }
+  .tooltip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  footer { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+  footer ul { margin: 4px 0 0; padding-left: 18px; }
+  @media (max-width: 900px) {
+    .tiles { grid-template-columns: 1fr 1fr; }
+    .tile.hero { grid-column: 1 / -1; }
+    .grid2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <header>
+    <h1>Compute capacity trend</h1>
+    <p>Allocated Compute Engine and GKE node capacity, from the billing detailed export</p>
+  </header>
+  <div class="banner" role="note"><b>Illustrative data.</b> Every number on this page is generated: an invented organisation with invented business units and clusters. It shows the layout of the Looker Studio report, not real figures.</div>
+
+  <div class="filters" role="group" aria-label="Report filters">
+    <label>Grain
+      <select id="f-grain">
+        <option value="day">Day</option><option value="week">Week</option>
+        <option value="month" selected>Month</option><option value="year">Year</option>
+      </select></label>
+    <label>Metric
+      <select id="f-metric">
+        <option value="vcpu" selected>vCPU</option><option value="ram">RAM (GiB)</option><option value="disk">Disk (GiB)</option>
+      </select></label>
+    <label>Business unit <select id="f-bu"></select></label>
+    <label>Environment
+      <select id="f-env"><option value="all">All</option><option value="prod">Production</option><option value="nonprod">Non-production</option></select></label>
+    <span class="spacer"></span>
+    <button type="button" id="theme-btn" aria-label="Toggle light or dark theme">Theme</button>
+  </div>
+
+  <section class="tiles" id="tiles" aria-label="Headline figures"></section>
+
+  <div class="grid2">
+    <article class="card full" id="c-org"></article>
+    <article class="card" id="c-wl"></article>
+    <article class="card" id="c-bu"></article>
+    <article class="card" id="c-fam"></article>
+    <article class="card" id="c-clu"></article>
+  </div>
+
+  <footer>
+    <b>How to read this</b>
+    <ul>
+      <li><b>Allocated</b> = billed while running: stopped VMs don't count; disks count whether attached or not.</li>
+      <li><b>Peak</b> = the busiest-hour average of the org-wide total, not an instantaneous maximum. It is shown only for the whole organisation: peaks of sub-groups don't add up.</li>
+      <li>Period averages are the mean of daily averages. The latest period is partial (data to yesterday).</li>
+      <li>Sources: <code>v_capacity_trend_org</code> (average + peak, VM vs GKE), <code>v_capacity_trend_breakdown</code> (business unit, environment, machine family, cluster).</li>
+    </ul>
+  </footer>
+</div>
+<div class="tooltip" id="tip" role="tooltip"></div>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- data (generated, deterministic)
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rand = rng(20251201);
+const BUS = [
+  { id: "retail",   name: "Retail",          base: 380, growth: 0.32, gke0: 0.42, gke1: 0.60, ram: 3.9, disk: 21000 },
+  { id: "payments", name: "Payments",        base: 300, growth: 0.55, gke0: 0.38, gke1: 0.58, ram: 4.1, disk: 16000 },
+  { id: "data",     name: "Data platform",   base: 210, growth: 0.95, gke0: 0.50, gke1: 0.66, ram: 6.6, disk: 30000 },
+  { id: "shared",   name: "Shared services", base: 150, growth: 0.12, gke0: 0.20, gke1: 0.26, ram: 3.6, disk: 9000 },
+];
+const ENVS = [{ id: "prod", share: 0.63 }, { id: "nonprod", share: 0.37 }];
+const FAMILIES = [
+  { id: "E2", s0: 0.40, s1: 0.22, color: "--s1" }, { id: "N2", s0: 0.30, s1: 0.26, color: "--s2" },
+  { id: "N2D", s0: 0.18, s1: 0.27, color: "--s3" }, { id: "C3", s0: 0.04, s1: 0.17, color: "--s4" },
+  { id: "Other", s0: 0.08, s1: 0.08, color: "--other" },
+];
+const START = Date.UTC(2025, 5, 2), END = Date.UTC(2026, 11, 19), DAY = 86400000;
+const DAYS = [];
+for (let t = START; t <= END; t += DAY) DAYS.push(new Date(t));
+const N = DAYS.length;
+
+// rows[i] = { bu, env, wl, vcpu, ram, disk } per day
+const rows = DAYS.map((d, i) => {
+  const t = i / (N - 1), wd = d.getUTCDay(), weekend = wd === 0 || wd === 6;
+  const out = [];
+  for (const bu of BUS) {
+    const trend = bu.base * (1 + bu.growth * t) * (1 + 0.025 * Math.sin(i / 9));
+    const gke = bu.gke0 + (bu.gke1 - bu.gke0) * t;
+    for (const env of ENVS) {
+      const sched = env.id === "nonprod" && weekend ? 0.45 : 1;   // non-prod VMs stopped at weekends
+      for (const wl of ["VM", "GKE node"]) {
+        const share = wl === "GKE node" ? gke : 1 - gke;
+        const v = trend * env.share * sched * share * (0.97 + rand() * 0.06);
+        const disk = bu.disk * (1 + bu.growth * 0.6 * t) * env.share * share * (0.995 + rand() * 0.01);
+        out.push({ bu: bu.id, env: env.id, wl, vcpu: v, ram: v * bu.ram * (0.98 + rand() * 0.04), disk });
+      }
+    }
+  }
+  return out;
+});
+// org-wide true peak factor per day (busiest hour vs daily average)
+const peakF = DAYS.map((d, i) => { const wd = d.getUTCDay(); const w = wd === 0 || wd === 6 ? 1.06 : 1.16;
+  return w + 0.03 * Math.sin(i / 5) + rand() * 0.03; });
+const peakHour = DAYS.map(() => 9 + Math.floor(rand() * 4));   // 09:00-12:00 local
+
+const CLUSTERS = [
+  ["retail-prod-01", "retail", "prod", 0.17], ["data-batch-01", "data", "prod", 0.15], ["payments-prod-01", "payments", "prod", 0.14],
+  ["data-prod-01", "data", "prod", 0.11], ["retail-prod-02", "retail", "prod", 0.09], ["payments-prod-02", "payments", "prod", 0.08],
+  ["retail-nonprod-01", "retail", "nonprod", 0.07], ["payments-nonprod-01", "payments", "nonprod", 0.06],
+  ["data-nonprod-01", "data", "nonprod", 0.05], ["shared-tools-01", "shared", "prod", 0.04],
+  ["shared-nonprod-01", "shared", "nonprod", 0.02], ["data-sandbox-01", "data", "nonprod", 0.02],
+];
+
+// ---------------------------------------------------------------- helpers
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
+const SVGNS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { const n = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
+function h(tag, text, cls) { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const UNITS = { vcpu: "vCPU", ram: "GiB", disk: "GiB" };
+function fmt(v) { if (v >= 100000) return (v / 1000).toFixed(0) + "K"; if (v >= 10000) return (v / 1000).toFixed(1) + "K";
+  return Math.round(v).toLocaleString("en-US"); }
+function fmtFull(v) { return Math.round(v).toLocaleString("en-US"); }
+function periodKey(d, grain) {
+  if (grain === "day") return d.getTime();
+  if (grain === "week") { const wd = (d.getUTCDay() + 6) % 7; return d.getTime() - wd * DAY; }
+  if (grain === "month") return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+  return Date.UTC(d.getUTCFullYear(), 0, 1);
+}
+function periodLabel(k, grain, long) { const d = new Date(k);
+  if (grain === "year") return String(d.getUTCFullYear());
+  if (grain === "month") return MON[d.getUTCMonth()] + " " + (long ? d.getUTCFullYear() : String(d.getUTCFullYear()).slice(2));
+  const s = d.getUTCDate() + " " + MON[d.getUTCMonth()];
+  return (grain === "week" ? "Wk of " : "") + s + (long ? " " + d.getUTCFullYear() : ""); }
+function niceTicks(max, count) { const raw = max / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw); const ticks = [];
+  for (let v = 0; v <= max + step * 0.001; v += step) ticks.push(v); if (ticks[ticks.length - 1] < max) ticks.push(ticks[ticks.length - 1] + step);
+  return ticks; }
+
+// ---------------------------------------------------------------- state + aggregation
+const state = { grain: "month", metric: "vcpu", bu: "all", env: "all" };
+const pass = (r) => (state.bu === "all" || r.bu === state.bu) && (state.env === "all" || r.env === state.env);
+const filtered = () => state.bu === "all" && state.env === "all";
+
+function daily(splitBy) {   // per day: { total, parts{}, peak }
+  return DAYS.map((d, i) => { const parts = {}; let total = 0;
+    for (const r of rows[i]) { if (!pass(r)) continue; const v = r[state.metric]; total += v;
+      if (splitBy) parts[r[splitBy]] = (parts[r[splitBy]] || 0) + v; }
+    const orgTotal = rows[i].reduce((s, r) => s + r[state.metric], 0);
+    const pf = state.metric === "disk" ? 1.004 : peakF[i];
+    return { d, total, parts, peak: orgTotal * pf, hour: peakHour[i] }; });
+}
+function byPeriod(days, keys) {   // mean of daily values; max of daily peaks
+  const map = new Map();
+  for (const x of days) { const k = periodKey(x.d, state.grain); let p = map.get(k);
+    if (!p) { p = { k, n: 0, total: 0, parts: {}, peak: 0, peakDay: null }; map.set(k, p); }
+    p.n++; p.total += x.total; for (const kk of keys) p.parts[kk] = (p.parts[kk] || 0) + (x.parts[kk] || 0);
+    if (x.peak > p.peak) { p.peak = x.peak; p.peakDay = x; } }
+  const out = [...map.values()].sort((a, b) => a.k - b.k);
+  for (const p of out) { p.total /= p.n; for (const kk of keys) p.parts[kk] /= p.n; }
+  return out;
+}
+
+// ---------------------------------------------------------------- tooltip
+const tip = $("tip");
+function showTip(ev, title, items) {
+  tip.replaceChildren(h("div", title, "t-title"));
+  for (const it of items) { const row = h("div", null, "row");
+    if (it.color) { const i = h("i"); i.style.background = it.color; row.appendChild(i); }
+    row.appendChild(h("b", it.value)); row.appendChild(h("span", it.label)); tip.appendChild(row); }
+  tip.style.display = "block";
+  const w = tip.offsetWidth, x = ev.clientX + 14 + w > innerWidth ? ev.clientX - w - 14 : ev.clientX + 14;
+  tip.style.left = x + "px"; tip.style.top = Math.max(8, ev.clientY - 20) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+// ---------------------------------------------------------------- card scaffolding
+function card(id, title, subtitle, legend, tableFn) {
+  const c = $(id); c.replaceChildren();
+  const head = h("div", null, "card-head"); const t = h("div"); t.appendChild(h("h2", title));
+  t.appendChild(h("p", subtitle, "subtitle")); head.appendChild(t);
+  const btn = h("button", "Table", "tbl-btn"); btn.type = "button"; btn.setAttribute("aria-expanded", "false"); head.appendChild(btn);
+  c.appendChild(head);
+  if (legend && legend.length > 1) { const lg = h("div", null, "legend");
+    for (const l of legend) { const s = h("span"); const i = h("i", null, l.line ? "line" : ""); i.style.background = l.color;
+      s.appendChild(i); s.appendChild(document.createTextNode(l.name)); lg.appendChild(s); } c.appendChild(lg); }
+  const chart = h("div", null, "chart"); c.appendChild(chart);
+  const tv = h("div", null, "tv-wrap"); tv.hidden = true; c.appendChild(tv);
+  btn.onclick = () => { const open = tv.hidden; tv.hidden = !open; btn.setAttribute("aria-expanded", String(open));
+    btn.textContent = open ? "Chart" : "Table"; chart.hidden = open; if (open) tv.replaceChildren(tableFn()); };
+  return { c, chart };
+}
+function table(headers, rowsData) { const t = h("table", null, "tv"); const tr = h("tr");
+  for (const x of headers) tr.appendChild(h("th", x)); const th = h("thead"); th.appendChild(tr); t.appendChild(th);
+  const tb = h("tbody"); for (const r of rowsData) { const row = h("tr"); for (const x of r) row.appendChild(h("td", x)); tb.appendChild(row); }
+  t.appendChild(tb); return t; }
+
+// ---------------------------------------------------------------- time-series chart (lines or stacked areas)
+function timeChart(host, periods, series, opts) {
+  const W = Math.max(320, host.clientWidth), H = opts.height || 240, m = { l: 48, r: 12, t: 8, b: 26 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const svg = el("svg", { width: W, height: H, role: "img", "aria-label": opts.aria }, null);
+  const n = periods.length, x = (i) => m.l + (n === 1 ? pw / 2 : (i * pw) / (n - 1));
+  // stacked values
+  const stackVals = periods.map((p) => { let acc = 0; return series.map((s) => { const v = s.get(p); const y0 = acc; acc += opts.stacked ? v : 0;
+    return { v, y0: opts.stacked ? y0 : 0, y1: opts.stacked ? acc : v }; }); });
+  let max = 0; for (const sv of stackVals) for (const s of sv) max = Math.max(max, s.y1);
+  const ticks = niceTicks(max || 1, 4), top = ticks[ticks.length - 1], y = (v) => m.t + ph - (v / top) * ph;
+  for (const tk of ticks) { el("line", { x1: m.l, x2: W - m.r, y1: y(tk), y2: y(tk), stroke: tk === 0 ? css("--axis") : css("--grid"), "stroke-width": 1, "shape-rendering": "crispEdges" }, svg);
+    const tx = el("text", { x: m.l - 8, y: y(tk) + 4, "text-anchor": "end" }, svg); tx.textContent = fmt(tk); }
+  // x labels: at most ~8
+  const every = Math.max(1, Math.ceil(n / 8));
+  periods.forEach((p, i) => { if (i % every && i !== n - 1) return; if (i !== n - 1 && n - 1 - i < every / 2) return;
+    const tx = el("text", { x: x(i), y: H - 6, "text-anchor": i === 0 ? "start" : i === n - 1 ? "end" : "middle" }, svg);
+    tx.textContent = periodLabel(p.k, state.grain, false); });
+  // marks
+  series.forEach((s, si) => {
+    const pts = stackVals.map((sv, i) => [x(i), y(sv[si].y1)]);
+    if (opts.stacked || s.wash) {
+      const base = stackVals.map((sv, i) => [x(i), y(sv[si].y0)]).reverse();
+      el("path", { d: "M" + pts.map((p) => p.join(",")).join("L") + "L" + base.map((p) => p.join(",")).join("L") + "Z",
+        fill: s.color, "fill-opacity": opts.stacked ? 0.22 : 0.10, stroke: "none" }, svg);
+    }
+    el("path", { d: "M" + pts.map((p) => p.join(",")).join("L"), fill: "none", stroke: s.color, "stroke-width": 2,
+      "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": s.dash || "none" }, svg);
+  });
+  // hover layer: crosshair + markers
+  const cross = el("line", { y1: m.t, y2: m.t + ph, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" }, svg);
+  const dots = series.map((s) => el("circle", { r: 4, fill: s.color, stroke: css("--surface-1"), "stroke-width": 2, visibility: "hidden" }, svg));
+  const hit = el("rect", { x: m.l, y: m.t, width: pw, height: ph, fill: "transparent", tabindex: 0, "aria-label": "Chart values: use the Table button for all values" }, svg);
+  function at(ev, idx) {
+    const i = idx != null ? idx : Math.max(0, Math.min(n - 1, Math.round(((ev.clientX - svg.getBoundingClientRect().left - m.l) / pw) * (n - 1))));
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    series.forEach((s, si) => { dots[si].setAttribute("cx", x(i)); dots[si].setAttribute("cy", y(stackVals[i][si].y1)); dots[si].setAttribute("visibility", "visible"); });
+    const p = periods[i], items = series.map((s, si) => ({ color: s.color, value: fmtFull(stackVals[i][si].v), label: s.name })).reverse();
+    if (opts.stacked) items.push({ value: fmtFull(stackVals[i].reduce((a, b) => a + b.v, 0)), label: "Total" });
+    if (opts.extra) items.push(...opts.extra(p));
+    const r = svg.getBoundingClientRect();
+    showTip(ev.clientX != null ? ev : { clientX: r.left + x(i), clientY: r.top + m.t + 20 },
+      periodLabel(p.k, state.grain, true) + (i === n - 1 ? " (to date)" : "") + " · " + UNITS[state.metric], items);
+  }
+  let kIdx = n - 1;
+  hit.addEventListener("pointermove", (ev) => at(ev));
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); hideTip(); });
+  hit.addEventListener("focus", () => at({}, kIdx));
+  hit.addEventListener("blur", () => { hideTip(); cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); });
+  hit.addEventListener("keydown", (ev) => { if (ev.key === "ArrowLeft") kIdx = Math.max(0, kIdx - 1); else if (ev.key === "ArrowRight") kIdx = Math.min(n - 1, kIdx + 1); else return;
+    ev.preventDefault(); at({}, kIdx); });
+  host.replaceChildren(svg);
+}
+
+// ---------------------------------------------------------------- renderers
+function monthly(metric, splitBy, keys) {   // monthly periods for a metric, whatever the grain control says
+  const g0 = state.grain, m0 = state.metric; state.grain = "month"; state.metric = metric;
+  const out = byPeriod(daily(splitBy || null), keys || []); state.grain = g0; state.metric = m0; return out;
+}
+function renderTiles() {
+  const months = monthly(state.metric);
+  const cur = months[months.length - 2], prev = months[months.length - 3];   // latest complete month vs the one before
+  const growth = (cur.total / prev.total - 1) * 100;
+  const tiles = $("tiles"); tiles.replaceChildren();
+  const add = (cls, lbl, val, sub) => { const t = h("div", null, "tile " + cls); t.appendChild(h("div", lbl, "lbl"));
+    t.appendChild(h("div", val, "val")); if (sub) t.appendChild(h("div", sub, "sub")); tiles.appendChild(t); };
+  const mlabel = periodLabel(cur.k, "month", true), u = UNITS[state.metric];
+  const scope = filtered() ? "Whole organisation" : "Filtered: " + [state.bu !== "all" ? BUS.find((b) => b.id === state.bu).name : null,
+    state.env !== "all" ? (state.env === "prod" ? "Production" : "Non-production") : null].filter(Boolean).join(", ");
+  add("hero", "Average allocated " + u + ", " + mlabel, fmtFull(cur.total), scope);
+  const pd = cur.peakDay.d;
+  add("", "Busiest hour, " + mlabel, filtered() ? fmtFull(cur.peak) : "Org-wide only",
+      filtered() ? pd.getUTCDate() + " " + MON[pd.getUTCMonth()] + ", " + String(cur.peakDay.hour).padStart(2, "0") + ":00" : "Peaks of sub-groups don't add up");
+  add("", "Change vs " + MON[new Date(prev.k).getUTCMonth()], (growth >= 0 ? "▲ " : "▼ ") + Math.abs(growth).toFixed(1) + "%", "Average, month over month");
+  const ram = monthly("ram"), disk = monthly("disk");
+  add("", "RAM, " + mlabel, fmt(ram[ram.length - 2].total) + " GiB", "Average allocated");
+  add("", "Disk, " + mlabel, fmt(disk[disk.length - 2].total) + " GiB", "Persistent disk + Hyperdisk");
+}
+
+function renderOrg() {
+  const periods = byPeriod(daily(null), []);
+  const series = [{ name: "Average", color: css("--s1"), wash: true, get: (p) => p.total }];
+  if (filtered()) series.push({ name: "Peak (busiest hour)", color: css("--s2"), get: (p) => p.peak });
+  const { chart } = card("c-org", "Allocated " + UNITS[state.metric] + ": average and peak",
+    filtered() ? "Whole organisation · peak = busiest-hour average of the org total" : "Filtered view: average only (peak is computed for the whole organisation)",
+    series.map((s) => ({ name: s.name, color: s.color, line: true })),
+    () => table(["Period", "Average", filtered() ? "Peak" : "", "Days"].filter(Boolean),
+      periods.map((p) => [periodLabel(p.k, state.grain, true), fmtFull(p.total), filtered() ? fmtFull(p.peak) : null, String(p.n)].filter((v) => v !== null))));
+  timeChart(chart, periods, series, { height: 260, aria: "Average and peak allocated capacity over time" });
+}
+
+function renderWorkload() {
+  const keys = ["VM", "GKE node"], periods = byPeriod(daily("wl"), keys);
+  const series = [{ name: "VM", color: css("--s1"), get: (p) => p.parts["VM"] }, { name: "GKE node", color: css("--s3"), get: (p) => p.parts["GKE node"] }];
+  const { chart } = card("c-wl", "VMs vs GKE nodes", "Average allocated " + UNITS[state.metric] + ", stacked",
+    series.map((s) => ({ name: s.name, color: s.color })),
+    () => table(["Period", "VM", "GKE node", "GKE share"], periods.map((p) => [periodLabel(p.k, state.grain, true), fmtFull(p.parts.VM), fmtFull(p.parts["GKE node"]),
+      ((p.parts["GKE node"] / (p.parts.VM + p.parts["GKE node"])) * 100).toFixed(0) + "%"])));
+  timeChart(chart, periods, series, { stacked: true, height: 220, aria: "VM and GKE node capacity, stacked, over time",
+    extra: (p) => [{ value: ((p.parts["GKE node"] / (p.parts.VM + p.parts["GKE node"])) * 100).toFixed(0) + "%", label: "GKE share" }] });
+}
+
+function renderBU() {
+  const keys = BUS.map((b) => b.id), periods = byPeriod(daily("bu"), keys);
+  const colors = ["--s1", "--s2", "--s3", "--s4"];
+  const series = BUS.map((b, i) => ({ id: b.id, name: b.name, color: css(colors[i]), get: (p) => p.parts[b.id] || 0 }))
+    .filter((s) => state.bu === "all" || s.id === state.bu);   // survivors keep their colour
+  const { chart } = card("c-bu", "By business unit", "Average allocated " + UNITS[state.metric] + ", stacked · averages only",
+    series.map((s) => ({ name: s.name, color: s.color })),
+    () => table(["Period", ...series.map((s) => s.name)], periods.map((p) => [periodLabel(p.k, state.grain, true), ...series.map((s) => fmtFull(s.get(p)))])));
+  timeChart(chart, periods, series, { stacked: true, height: 220, aria: "Capacity by business unit, stacked, over time" });
+}
+
+function renderFamily() {
+  // monthly, vCPU, 100% stacked columns
+  const months = monthly("vcpu");
+  const shares = months.map((p) => { const i = DAYS.findIndex((d) => d.getTime() >= p.k); const t = Math.max(0, i) / (N - 1);
+    const raw = FAMILIES.map((f) => f.s0 + (f.s1 - f.s0) * t); const sum = raw.reduce((a, b) => a + b, 0); return raw.map((v) => v / sum); });
+  const { chart } = card("c-fam", "Machine-family mix", "Share of average allocated vCPU, by month",
+    FAMILIES.map((f) => ({ name: f.id, color: css(f.color) })),
+    () => table(["Month", ...FAMILIES.map((f) => f.id)], months.map((p, i) => [periodLabel(p.k, "month", true), ...shares[i].map((s) => (s * 100).toFixed(0) + "%")])));
+  const host = chart, W = Math.max(320, host.clientWidth), H = 220, m = { l: 40, r: 8, t: 8, b: 26 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const svg = el("svg", { width: W, height: H, role: "img", "aria-label": "Machine-family share of vCPU by month" });
+  [0, 0.25, 0.5, 0.75, 1].forEach((v) => { const yy = m.t + ph - v * ph;
+    el("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: v === 0 ? css("--axis") : css("--grid"), "stroke-width": 1, "shape-rendering": "crispEdges" }, svg);
+    const tx = el("text", { x: m.l - 6, y: yy + 4, "text-anchor": "end" }, svg); tx.textContent = v * 100 + "%"; });
+  const n = months.length, band = pw / n, bw = Math.min(24, band * 0.6), GAP = 2;
+  months.forEach((p, i) => {
+    const cx = m.l + band * i + band / 2; let acc = 0;
+    FAMILIES.forEach((f, fi) => {
+      const s = shares[i][fi], y1 = m.t + ph - (acc + s) * ph, y0 = m.t + ph - acc * ph; acc += s;
+      const top = fi === FAMILIES.length - 1, hgt = Math.max(0, y0 - y1 - (top ? 0 : GAP));
+      const r = el("path", { d: segPath(cx - bw / 2, top ? y1 : y1 + GAP, bw, hgt, top ? 4 : 0, fi === 0 ? 0 : 0), fill: css(f.color), tabindex: 0 }, svg);
+      const show = (ev) => showTip(ev, periodLabel(p.k, "month", true) + " · vCPU share", [{ color: css(f.color), value: (s * 100).toFixed(0) + "%", label: f.id + " (" + fmtFull(p.total * s) + " vCPU)" }]);
+      r.addEventListener("pointermove", show); r.addEventListener("pointerleave", hideTip);
+      r.addEventListener("focus", () => { const b = r.getBoundingClientRect(); show({ clientX: b.right, clientY: b.top }); }); r.addEventListener("blur", hideTip);
+    });
+    if (i % Math.ceil(n / 7) === 0 || i === n - 1) { const tx = el("text", { x: cx, y: H - 6, "text-anchor": "middle" }, svg); tx.textContent = periodLabel(p.k, "month", false); }
+  });
+  host.replaceChildren(svg);
+  const note = h("p", "Always monthly and vCPU: machine family is a property of VMs, not of a period or of disks.", "note"); host.appendChild(note);
+}
+function segPath(x, y, w, hh, rTop) { // rect with optional rounded top corners (data end), square at the baseline
+  if (hh <= 0) return "";
+  const r = Math.min(rTop, w / 2, hh);
+  return "M" + x + "," + (y + hh) + "V" + (y + r) + (r ? "Q" + x + "," + y + " " + (x + r) + "," + y : "") + "H" + (x + w - r) +
+    (r ? "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) : "") + "V" + (y + hh) + "Z";
+}
+
+function renderClusters() {
+  // latest complete month, GKE node capacity per cluster (shares of the filtered GKE total)
+  const months = monthly(state.metric, "wl", ["VM", "GKE node"]);
+  const cur = months[months.length - 2];
+  const all = CLUSTERS.map(([name, bu, env, sh]) => ({ name, bu, env, sh }));
+  const totalSh = (bu, env) => all.filter((c) => c.bu === bu && c.env === env).reduce((a, c) => a + c.sh, 0);
+  // allocate each (bu, env) GKE slice to its clusters
+  const gkeByBuEnv = {}; {
+    const i0 = DAYS.findIndex((d) => d.getTime() >= cur.k), i1 = DAYS.findIndex((d) => d.getTime() >= months[months.length - 1].k);
+    for (let i = i0; i < i1; i++) for (const r of rows[i]) if (r.wl === "GKE node" && pass(r)) { const k = r.bu + "|" + r.env; gkeByBuEnv[k] = (gkeByBuEnv[k] || 0) + r[state.metric] / (i1 - i0); }
+  }
+  const list = all.filter((c) => gkeByBuEnv[c.bu + "|" + c.env]).map((c) => ({ ...c, v: gkeByBuEnv[c.bu + "|" + c.env] * c.sh / totalSh(c.bu, c.env) }))
+    .sort((a, b) => b.v - a.v).slice(0, 10);
+  const { chart } = card("c-clu", "Top GKE clusters", "Average allocated " + UNITS[state.metric] + ", " + periodLabel(cur.k, "month", true), null,
+    () => table(["Cluster", "Business unit", "Environment", UNITS[state.metric]], list.map((c) => [c.name, BUS.find((b) => b.id === c.bu).name, c.env === "prod" ? "Production" : "Non-production", fmtFull(c.v)])));
+  const W = Math.max(320, chart.clientWidth), rowH = 20, labelW = 132, valW = 52, H = list.length * rowH + 8;
+  const svg = el("svg", { width: W, height: H, role: "img", "aria-label": "Top GKE clusters by allocated capacity" });
+  const max = Math.max(...list.map((c) => c.v), 1), pw = W - labelW - valW - 8;
+  list.forEach((c, i) => { const yy = 4 + i * rowH, bw = Math.max(1, (c.v / max) * pw), bh = 12;
+    const t = el("text", { x: labelW - 8, y: yy + bh - 1, "text-anchor": "end" }, svg); t.textContent = c.name;
+    const bar = el("path", { d: "M" + labelW + "," + yy + "H" + (labelW + bw - 4) + "Q" + (labelW + bw) + "," + yy + " " + (labelW + bw) + "," + (yy + 4) + "V" + (yy + bh - 4) +
+      "Q" + (labelW + bw) + "," + (yy + bh) + " " + (labelW + bw - 4) + "," + (yy + bh) + "H" + labelW + "Z", fill: css("--s1"), tabindex: 0 }, svg);
+    const v = el("text", { x: labelW + bw + 6, y: yy + bh - 1 }, svg); v.textContent = fmt(c.v);
+    const show = (ev) => showTip(ev, c.name, [{ color: css("--s1"), value: fmtFull(c.v), label: UNITS[state.metric] + " · " + BUS.find((b) => b.id === c.bu).name + ", " + (c.env === "prod" ? "production" : "non-production") }]);
+    bar.addEventListener("pointermove", show); bar.addEventListener("pointerleave", hideTip);
+    bar.addEventListener("focus", () => { const b = bar.getBoundingClientRect(); show({ clientX: b.right, clientY: b.top }); }); bar.addEventListener("blur", hideTip); });
+  chart.replaceChildren(svg);
+  if (!list.length) chart.appendChild(h("p", "No GKE clusters in this filter.", "note"));
+}
+
+function renderAll() { hideTip(); renderTiles(); renderOrg(); renderWorkload(); renderBU(); renderFamily(); renderClusters(); }
+
+// ---------------------------------------------------------------- wiring
+const fbu = $("f-bu"); [["all", "All"], ...BUS.map((b) => [b.id, b.name])].forEach(([v, t]) => { const o = h("option", t); o.value = v; fbu.appendChild(o); });
+for (const [id, key] of [["f-grain", "grain"], ["f-metric", "metric"], ["f-bu", "bu"], ["f-env", "env"]])
+  $(id).addEventListener("change", (e) => { state[key] = e.target.value; renderAll(); });
+$("theme-btn").addEventListener("click", () => { const r = document.documentElement;
+  const dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark"; renderAll(); });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderAll, 120); });
+renderAll();
+</script>
+</body>
+</html>
