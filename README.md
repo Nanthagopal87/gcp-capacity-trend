@@ -16,10 +16,12 @@ Answers the capacity-planning questions platform teams get asked:
 
 ![Dashboard preview: headline figures and the org-wide average vs peak trend](examples/dashboard-preview-top.jpg)
 ![Dashboard preview: VMs vs GKE nodes, business units, machine-family mix, top clusters](examples/dashboard-preview-bottom.jpg)
+![Dashboard preview: cost by service, unit cost vs list price, savings from credits](examples/dashboard-preview-cost.jpg)
 
 *Illustrative data (an invented organisation).* Download and open
 [examples/dashboard-preview.html](examples/dashboard-preview.html) for the interactive version: grain,
-metric, business-unit and environment filters, hover read-outs, table view per chart, dark mode. It is a
+metric, business-unit and environment filters, hover read-outs, table view per chart, dark mode, and a
+cost section (cost by service, unit cost vs list price, savings from credits). It is a
 self-contained mock-up of the Looker Studio report described in [docs/looker-studio.md](docs/looker-studio.md).
 
 ## How it works (one paragraph)

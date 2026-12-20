@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Capacity trend: dashboard preview (illustrative data)</title>
+<title>Capacity and cost trend: dashboard preview (illustrative data)</title>
 <!--
   gcp-capacity-trend · dashboard preview
   A mock-up of the Looker Studio report built on v_capacity_trend_org and v_capacity_trend_breakdown.
@@ -16,7 +16,7 @@
     --page: #f9f9f9; --surface-1: #ffffff;
     --text-primary: #191919; --text-secondary: #666666;
     --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
-    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --other: #b4b4b4;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --other: #b4b4b4;
     --banner-bg: #fff4dc; --banner-ink: #5c4300;
   }
   @media (prefers-color-scheme: dark) {
@@ -25,7 +25,7 @@
       --page: #0b0b0b; --surface-1: #191919;
       --text-primary: #efefef; --text-secondary: #9c9c9c;
       --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
-      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --other: #5f5f5f;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --other: #5f5f5f;
       --banner-bg: #3a2e10; --banner-ink: #f3d58c;
     }
   }
@@ -34,7 +34,7 @@
     --page: #0b0b0b; --surface-1: #191919;
     --text-primary: #efefef; --text-secondary: #9c9c9c;
     --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
-    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --other: #5f5f5f;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --other: #5f5f5f;
     --banner-bg: #3a2e10; --banner-ink: #f3d58c;
   }
   * { box-sizing: border-box; }
@@ -73,6 +73,9 @@
   .tile .val { font-size: 26px; font-weight: 600; margin-top: 4px; }
   .tile.hero .val { font-size: 52px; line-height: 1.05; }
   .tile .sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+  .section-title { font-size: 17px; font-weight: 600; margin: 20px 0 2px; }
+  .section-sub { margin: 0 0 12px; color: var(--text-secondary); font-size: 13px; }
+  .tiles.cost { grid-template-columns: repeat(5, 1fr); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .card {
     background: var(--surface-1); border: 1px solid var(--ring); border-radius: 12px;
@@ -108,7 +111,7 @@
   footer { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
   footer ul { margin: 4px 0 0; padding-left: 18px; }
   @media (max-width: 900px) {
-    .tiles { grid-template-columns: 1fr 1fr; }
+    .tiles, .tiles.cost { grid-template-columns: 1fr 1fr; }
     .tile.hero { grid-column: 1 / -1; }
     .grid2 { grid-template-columns: 1fr; }
   }
@@ -118,8 +121,8 @@
 <div class="viz-root">
 <div class="wrap">
   <header>
-    <h1>Compute capacity trend</h1>
-    <p>Allocated Compute Engine and GKE node capacity, from the billing detailed export</p>
+    <h1>Compute capacity and cost trend</h1>
+    <p>Allocated Compute Engine and GKE node capacity, its cost and unit cost, from the billing detailed export</p>
   </header>
   <div class="banner" role="note"><b>Illustrative data.</b> Every number on this page is generated: an invented organisation with invented business units and clusters. It shows the layout of the Looker Studio report, not real figures.</div>
 
@@ -140,7 +143,8 @@
     <button type="button" id="theme-btn" aria-label="Toggle light or dark theme">Theme</button>
   </div>
 
-  <section class="tiles" id="tiles" aria-label="Headline figures"></section>
+  <h2 class="section-title">Capacity</h2>
+  <section class="tiles" id="tiles" aria-label="Capacity headline figures"></section>
 
   <div class="grid2">
     <article class="card full" id="c-org"></article>
@@ -150,13 +154,25 @@
     <article class="card" id="c-clu"></article>
   </div>
 
+  <h2 class="section-title">Cost</h2>
+  <p class="section-sub">Net cost in the billing currency (no currency shown: the figures are invented). Business-unit and environment filters apply; the metric control picks the unit cost.</p>
+  <section class="tiles cost" id="cost-tiles" aria-label="Cost headline figures"></section>
+  <div class="grid2">
+    <article class="card full" id="c-svc"></article>
+    <article class="card" id="c-unit"></article>
+    <article class="card" id="c-sav"></article>
+  </div>
+
   <footer>
     <b>How to read this</b>
     <ul>
       <li><b>Allocated</b> = billed while running: stopped VMs don't count; disks count whether attached or not.</li>
       <li><b>Peak</b> = the busiest-hour average of the org-wide total, not an instantaneous maximum. It is shown only for the whole organisation: peaks of sub-groups don't add up.</li>
       <li>Period averages are the mean of daily averages. The latest period is partial (data to yesterday).</li>
-      <li>Sources: <code>v_capacity_trend_org</code> (average + peak, VM vs GKE), <code>v_capacity_trend_breakdown</code> (business unit, environment, machine family, cluster).</li>
+      <li><b>Costs</b> are period totals and add up across services and business units (unlike peaks). Net cost = cost before credits + credits (negative).</li>
+      <li><b>Unit cost</b> = net cost of the capacity rows (plus resource-based commitment fees, org-wide) ÷ vCPU-hours or GiB-hours. Per GiB-month = per GiB-hour × 730. List price = the same usage at list price.</li>
+      <li>The latest month is to date, and its credits are not final until early the next month.</li>
+      <li>Sources: <code>v_capacity_trend_org</code> (average + peak, VM vs GKE), <code>v_capacity_trend_breakdown</code> (business unit, environment, machine family, cluster), <code>v_cost_trend</code> (cost by service, credits), <code>v_unit_cost</code> (unit cost, discount vs list).</li>
     </ul>
   </footer>
 </div>
@@ -217,6 +233,36 @@ const CLUSTERS = [
   ["data-nonprod-01", "data", "nonprod", 0.05], ["shared-tools-01", "shared", "prod", 0.04],
   ["shared-nonprod-01", "shared", "nonprod", 0.02], ["data-sandbox-01", "data", "nonprod", 0.02],
 ];
+
+// cost[i][j] matches rows[i][j]: invented prices and discounts (billing currency, unnamed)
+const crand = rng(730);
+const LIST = { vcpu: 0.0316, ram: 0.00424, disk: 0.10 / 730 };            // per unit-hour
+const SVC_BASE = { retail: [110, 20], payments: [160, 15], data: [60, 120], shared: [40, 10] };  // [Cloud SQL, BigQuery] per day
+const SERVICES = [
+  { id: "ce", name: "Compute Engine", color: "--s1" }, { id: "sql", name: "Cloud SQL", color: "--s2" },
+  { id: "net", name: "Networking", color: "--s3" }, { id: "gke", name: "Kubernetes Engine", color: "--s4" },
+  { id: "bq", name: "BigQuery", color: "--s5" }, { id: "oth", name: "Other", color: "--other" },
+];
+const cost = rows.map((dayRows, i) => {
+  const t = i / (N - 1);
+  const dV = 0.18 + 0.12 * t, sV = 0.06 - 0.03 * t;                      // vCPU: total discount, sustained-use part
+  const dR = 0.15 + 0.09 * t, sR = 0.05 - 0.025 * t;                     // RAM
+  return dayRows.map((r) => {
+    const env = ENVS.find((e) => e.id === r.env), g = BUS.find((b) => b.id === r.bu).growth;
+    const lv = r.vcpu * 24 * LIST.vcpu, lr = r.ram * 24 * LIST.ram, ld = r.disk * 24 * LIST.disk;
+    const ev = lv * (1 - dV), er = lr * (1 - dR), ed = ld;
+    const vmRow = r.wl === "VM", k = (1 + 0.3 * g * t) * env.share * (0.95 + crand() * 0.1);
+    const sql = vmRow ? SVC_BASE[r.bu][0] * k : 0, bq = vmRow ? SVC_BASE[r.bu][1] * k * (1 + g * t) : 0;
+    const oth = vmRow ? 25 * k : 0, gke = vmRow ? 0 : 24 * env.share * (1 + 0.5 * t);
+    const ce = (ev + er + ed) * 1.12, net = (ev + er + ed) * 0.08;
+    const other = sql + bq + oth + net;
+    return {
+      svc: { ce, sql: sql * 0.97, net: net * 0.97, gke, bq: bq * 0.97, oth: oth * 0.97 },
+      list: { vcpu: lv, ram: lr, disk: ld }, eff: { vcpu: ev, ram: er, disk: ed },
+      cud: lv * (dV - sV) + lr * (dR - sR), sud: lv * sV + lr * sR, disc: other * 0.03,
+    };
+  });
+});
 
 // ---------------------------------------------------------------- helpers
 const $ = (id) => document.getElementById(id);
@@ -316,7 +362,7 @@ function timeChart(host, periods, series, opts) {
   let max = 0; for (const sv of stackVals) for (const s of sv) max = Math.max(max, s.y1);
   const ticks = niceTicks(max || 1, 4), top = ticks[ticks.length - 1], y = (v) => m.t + ph - (v / top) * ph;
   for (const tk of ticks) { el("line", { x1: m.l, x2: W - m.r, y1: y(tk), y2: y(tk), stroke: tk === 0 ? css("--axis") : css("--grid"), "stroke-width": 1, "shape-rendering": "crispEdges" }, svg);
-    const tx = el("text", { x: m.l - 8, y: y(tk) + 4, "text-anchor": "end" }, svg); tx.textContent = fmt(tk); }
+    const tx = el("text", { x: m.l - 8, y: y(tk) + 4, "text-anchor": "end" }, svg); tx.textContent = (opts.fmtTick || fmt)(tk); }
   // x labels: at most ~8
   const every = Math.max(1, Math.ceil(n / 8));
   periods.forEach((p, i) => { if (i % every && i !== n - 1) return; if (i !== n - 1 && n - 1 - i < every / 2) return;
@@ -341,12 +387,12 @@ function timeChart(host, periods, series, opts) {
     const i = idx != null ? idx : Math.max(0, Math.min(n - 1, Math.round(((ev.clientX - svg.getBoundingClientRect().left - m.l) / pw) * (n - 1))));
     cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
     series.forEach((s, si) => { dots[si].setAttribute("cx", x(i)); dots[si].setAttribute("cy", y(stackVals[i][si].y1)); dots[si].setAttribute("visibility", "visible"); });
-    const p = periods[i], items = series.map((s, si) => ({ color: s.color, value: fmtFull(stackVals[i][si].v), label: s.name })).reverse();
-    if (opts.stacked) items.push({ value: fmtFull(stackVals[i].reduce((a, b) => a + b.v, 0)), label: "Total" });
+    const p = periods[i], items = series.map((s, si) => ({ color: s.color, value: (opts.fmtVal || fmtFull)(stackVals[i][si].v), label: s.name })).reverse();
+    if (opts.stacked) items.push({ value: (opts.fmtVal || fmtFull)(stackVals[i].reduce((a, b) => a + b.v, 0)), label: "Total" });
     if (opts.extra) items.push(...opts.extra(p));
     const r = svg.getBoundingClientRect();
     showTip(ev.clientX != null ? ev : { clientX: r.left + x(i), clientY: r.top + m.t + 20 },
-      periodLabel(p.k, state.grain, true) + (i === n - 1 ? " (to date)" : "") + " · " + UNITS[state.metric], items);
+      periodLabel(p.k, state.grain, true) + (i === n - 1 ? " (to date)" : "") + " · " + (opts.unit || UNITS[state.metric]), items);
   }
   let kIdx = n - 1;
   hit.addEventListener("pointermove", (ev) => at(ev));
@@ -483,7 +529,76 @@ function renderClusters() {
   if (!list.length) chart.appendChild(h("p", "No GKE clusters in this filter.", "note"));
 }
 
-function renderAll() { hideTip(); renderTiles(); renderOrg(); renderWorkload(); renderBU(); renderFamily(); renderClusters(); }
+// ---------------------------------------------------------------- cost
+const UNIT_COST = { vcpu: { label: "per vCPU-hour", mult: 1, dp: 4 }, ram: { label: "per GiB-month of RAM", mult: 730, dp: 2 },
+                    disk: { label: "per GiB-month of disk", mult: 730, dp: 2 } };
+function costPeriods(grain) {   // period totals (costs add up), for the current filters
+  const map = new Map();
+  DAYS.forEach((d, i) => {
+    const k = periodKey(d, grain || state.grain); let p = map.get(k);
+    if (!p) { p = { k, n: 0, svc: {}, total: 0, list: 0, eff: 0, units: 0, cud: 0, sud: 0, disc: 0 }; map.set(k, p); }
+    p.n++;
+    rows[i].forEach((r, j) => { if (!pass(r)) return; const c = cost[i][j];
+      for (const sv of SERVICES) { p.svc[sv.id] = (p.svc[sv.id] || 0) + c.svc[sv.id]; p.total += c.svc[sv.id]; }
+      p.list += c.list[state.metric]; p.eff += c.eff[state.metric]; p.units += r[state.metric] * 24;
+      p.cud += c.cud; p.sud += c.sud; p.disc += c.disc; });
+  });
+  const out = [...map.values()].sort((a, b) => a.k - b.k);
+  for (const p of out) { const u = UNIT_COST[state.metric];
+    p.unit = p.eff / p.units * u.mult; p.unitList = p.list / p.units * u.mult; p.discount = 1 - p.eff / p.list; }
+  return out;
+}
+const fmtMoney = (v) => Math.round(v).toLocaleString("en-US");
+const fmtUnit = (v) => v.toFixed(UNIT_COST[state.metric].dp);
+const fmtPct = (v) => (v * 100).toFixed(1) + "%";
+
+function renderCostTiles() {
+  const months = costPeriods("month"), cur = months[months.length - 2], prev = months[months.length - 3];
+  const ml = periodLabel(cur.k, "month", true), u = UNIT_COST[state.metric], growth = (cur.total / prev.total - 1) * 100;
+  const tiles = $("cost-tiles"); tiles.replaceChildren();
+  const add = (lbl, val, sub) => { const t = h("div", null, "tile"); t.appendChild(h("div", lbl, "lbl"));
+    t.appendChild(h("div", val, "val")); if (sub) t.appendChild(h("div", sub, "sub")); tiles.appendChild(t); };
+  add("Net cost, " + ml, fmtMoney(cur.total), "All services, after credits");
+  add("Change vs " + MON[new Date(prev.k).getUTCMonth()], (growth >= 0 ? "▲ " : "▼ ") + Math.abs(growth).toFixed(1) + "%", "Net cost, month over month");
+  add("Unit cost, " + ml, fmtUnit(cur.unit), u.label + " · list " + fmtUnit(cur.unitList));
+  add("Below list price", fmtPct(cur.discount), "Committed + sustained use");
+  add("Credits, " + ml, fmtMoney(cur.cud + cur.sud + cur.disc), "Saved vs list, all types");
+}
+
+function renderServices() {
+  const periods = costPeriods();
+  const series = SERVICES.map((sv) => ({ name: sv.name, color: css(sv.color), get: (p) => p.svc[sv.id] }));
+  const { chart } = card("c-svc", "Net cost by service", "Period totals, stacked · cost_type = regular · the latest period is to date, so it is lower",
+    series.map((s) => ({ name: s.name, color: s.color })),
+    () => table(["Period", ...SERVICES.map((sv) => sv.name), "Total"],
+      periods.map((p) => [periodLabel(p.k, state.grain, true), ...SERVICES.map((sv) => fmtMoney(p.svc[sv.id])), fmtMoney(p.total)])));
+  timeChart(chart, periods, series, { stacked: true, height: 260, unit: "net cost", fmtVal: fmtMoney, aria: "Net cost by service, stacked, over time" });
+}
+
+function renderUnitCost() {
+  const periods = costPeriods(), u = UNIT_COST[state.metric];
+  const series = [{ name: "Effective (after credits and fees)", color: css("--s1"), wash: true, get: (p) => p.unit },
+                  { name: "List price", color: css("--text-secondary"), dash: "6 4", get: (p) => p.unitList }];
+  const { chart } = card("c-unit", "Unit cost " + u.label, "Net cost of the capacity ÷ " + (state.metric === "vcpu" ? "vCPU-hours" : "GiB-hours") + "; list price for comparison",
+    series.map((s) => ({ name: s.name, color: s.color, line: true })),
+    () => table(["Period", "Effective", "List", "Below list"], periods.map((p) => [periodLabel(p.k, state.grain, true), fmtUnit(p.unit), fmtUnit(p.unitList), fmtPct(p.discount)])));
+  timeChart(chart, periods, series, { height: 220, unit: u.label, fmtTick: (v) => v.toFixed(u.dp), fmtVal: fmtUnit,
+    aria: "Unit cost over time, effective and list price", extra: (p) => [{ value: fmtPct(p.discount), label: "below list" }] });
+  if (state.metric === "disk") chart.appendChild(h("p", "Disks get no committed or sustained use discount here, so effective equals list.", "note"));
+}
+
+function renderSavings() {
+  const periods = costPeriods();
+  const series = [{ name: "Committed use", color: css("--s1"), get: (p) => p.cud }, { name: "Sustained use", color: css("--s2"), get: (p) => p.sud },
+                  { name: "Contract discounts", color: css("--s3"), get: (p) => p.disc }];
+  const { chart } = card("c-sav", "Savings from credits", "Credits by type, as positive amounts, stacked · latest period to date",
+    series.map((s) => ({ name: s.name, color: s.color })),
+    () => table(["Period", ...series.map((s) => s.name), "Total"], periods.map((p) => [periodLabel(p.k, state.grain, true), fmtMoney(p.cud), fmtMoney(p.sud), fmtMoney(p.disc), fmtMoney(p.cud + p.sud + p.disc)])));
+  timeChart(chart, periods, series, { stacked: true, height: 220, unit: "credits", fmtVal: fmtMoney, aria: "Savings from credits by type, stacked, over time" });
+}
+
+function renderAll() { hideTip(); renderTiles(); renderOrg(); renderWorkload(); renderBU(); renderFamily(); renderClusters();
+  renderCostTiles(); renderServices(); renderUnitCost(); renderSavings(); }
 
 // ---------------------------------------------------------------- wiring
 const fbu = $("f-bu"); [["all", "All"], ...BUS.map((b) => [b.id, b.name])].forEach(([v, t]) => { const o = h("option", t); o.value = v; fbu.appendChild(o); });
