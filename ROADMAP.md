@@ -19,22 +19,41 @@ Proposed next steps, in suggested order. Nothing here is built yet; ideas and is
 7. **FOCUS-aligned view** (FinOps Open Cost and Usage Specification: BilledCost, EffectiveCost,
    ListCost, …).
 8. **Summary tables** (week and month grains materialised) so dashboards stay fast and cheap.
+9. **Cost anomaly detection** on daily cost by service and business unit (BigQuery ML `ML.DETECT_ANOMALIES`).
+10. **Driver-based forecast** option: business volume × unit cost, next to the trend forecast.
+11. **Docs: FinOps mapping.** How the outputs map to FinOps Framework capabilities (allocation, reporting,
+    unit economics, forecasting, workload optimisation) and to FOCUS.
 
 ## Phase 3 · Engineering
-9. **CI** on GitHub Actions running the tests, with a status badge; optional SQL lint (sqlfluff).
-10. **Terraform deployment:** dataset, scheduled query, least-privilege service account.
-11. **First release** (`v0.1.0`), CHANGELOG, issue template for unclassified SKUs.
-12. **CI dry-run** against a lab project using Workload Identity Federation (no keys).
+12. **CI** on GitHub Actions running the tests, with a status badge; optional SQL lint (sqlfluff).
+13. **Terraform deployment:** dataset, scheduled query, least-privilege service account.
+14. **First release** (`v0.1.0`), CHANGELOG, issue template for unclassified SKUs.
+15. **CI dry-run** against a lab project using Workload Identity Federation (no keys).
 
 ## Phase 4 · Utilisation (future)
-Allocated capacity (billing) vs **used** capacity (monitoring), to find idle and oversized resources and
-price them with the unit cost already computed here.
+The billing export shows what was **allocated**, not what was **used**. This phase adds usage, finds idle
+and oversized resources, and prices them with the unit cost already computed here:
+waste cost = (allocated − p95 used) × unit cost. Sources, no-code first:
 
-- Sources: Cloud Monitoring metrics (VM CPU utilisation; memory needs the Ops Agent), GKE requested vs
-  allocatable vs used CPU and memory, and Recommender (idle VMs, machine-type rightsizing) exported to
-  BigQuery.
-- A separate module with its own loader (a scheduled job reading the Monitoring API into BigQuery).
-  Design first: which metrics, how to summarise them (daily p95 vs average), API read cost.
+16. **Recommender export to BigQuery** (built in, via the BigQuery Data Transfer Service, source
+    "Recommender"). Needs the Recommendations Exporter role at organisation level and BigQuery admin on
+    the target. Daily snapshots of recommendations and insights (idle VMs, disks and IPs, machine-type
+    rightsizing, commitments, GKE) with savings estimates. History starts at setup; report the latest
+    snapshot. Adds a "potential savings by business unit" view.
+17. **Waste checks from Cloud Asset Inventory** (scheduled export to BigQuery): unattached disks, reserved
+    but unused IP addresses, stopped VMs still carrying disks or IPs, resources missing the business-unit
+    or environment label, each priced with the unit cost.
+18. **VM CPU from Cloud Monitoring** (hypervisor metric, no agent needed): allocated vs used, daily mean
+    and p95.
+19. **GKE requested vs allocatable vs used** CPU and memory (GKE system metrics): packing waste and
+    over-requesting per cluster and namespace.
+20. **VM memory and disk use** where the Ops Agent runs, with agent coverage reported alongside.
+
+Cloud Monitoring has **no built-in export to BigQuery**, so items 18–20 need a small separate module: a
+scheduled job (e.g. Cloud Scheduler + Cloud Run job) calling the Monitoring API for 6–8 metrics, hourly
+mean and p95, into a partitioned table. Google's reference architecture "Cloud Monitoring metric export"
+describes the pattern. Metric retention is short, so **utilisation history starts when collection
+starts**: start early.
 
 ## Not planned
 - Pod or namespace cost inside GKE: needs GKE cost allocation turned on; documented, not modelled.
