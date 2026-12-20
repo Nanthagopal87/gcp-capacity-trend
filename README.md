@@ -72,6 +72,20 @@ Metrics: `vcpu`, `ram_gib`, `disk_gib` (persistent disk + Hyperdisk), `local_ssd
 - **SKU names vary by machine type and change over time.** Step 0 and check 7(a) show what the rules miss; widen the patterns in `01` if needed.
 - **Peaks don't add up.** Sum of per-project peaks ≠ org peak. Use `capacity_org_daily` for peaks; the breakdown view shows averages only.
 
+## Development
+
+```bash
+python -m unittest discover -s tests -v    # renderer self-tests (standard library only)
+```
+
+Contributions welcome: keep everything generic and placeholder-based. Working with an AI coding
+assistant? [CLAUDE.md](CLAUDE.md) lists the repo's rules and design invariants.
+
+## Status
+
+Written against the documented billing-export schema; **not yet validated on a production export**.
+Run step 00 and the checks in 07 on your own data, and please open an issue for SKUs the rules miss.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). Not an official Google product. Check the numbers against your own
