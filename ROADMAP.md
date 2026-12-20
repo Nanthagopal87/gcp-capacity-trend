@@ -38,8 +38,10 @@ waste cost = (allocated − p95 used) × unit cost. Sources, no-code first:
 16. **Recommender export to BigQuery** (built in, via the BigQuery Data Transfer Service, source
     "Recommender"). Needs the Recommendations Exporter role at organisation level and BigQuery admin on
     the target. Daily snapshots of recommendations and insights (idle VMs, disks and IPs, machine-type
-    rightsizing, commitments, GKE) with savings estimates. History starts at setup; report the latest
-    snapshot. Adds a "potential savings by business unit" view.
+    rightsizing, commitments, GKE) for projects, folders and billing accounts, with savings estimates
+    (negative amounts = savings). History starts when the organisation opts in (backfill is possible
+    only after that); report the latest snapshot. Data passes through a global region: check data
+    residency rules first. Adds a "potential savings by business unit" view (join on project number).
 17. **Waste checks from Cloud Asset Inventory** (scheduled export to BigQuery): unattached disks, reserved
     but unused IP addresses, stopped VMs still carrying disks or IPs, resources missing the business-unit
     or environment label, each priced with the unit cost.
