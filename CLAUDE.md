@@ -40,6 +40,7 @@ dependency beyond the Python standard library.
 | `sql/09_proc_load_cost.sql` | Procedure `load_cost(start, end)`: delete + insert in one transaction |
 | `sql/10_views_cost.sql` | `v_cost_trend`, `v_cost_invoice_month`, `v_unit_cost` |
 | `sql/11_cost_checks.sql` | Credit types, commitment-fee SKUs, invoice match, unit-cost sanity |
+| `ROADMAP.md` | Proposed next steps (phases 1–4); update it when an item ships |
 | `config.example.env` | Every placeholder with a documented default or `<...>` marker |
 | `render.py`, `render.ps1`, `render.sh` | Three equivalent renderers (Windows, PowerShell-only laptops, bash/Cloud Shell) |
 | `tests/test_render.py` | Standard-library tests for the renderers |
