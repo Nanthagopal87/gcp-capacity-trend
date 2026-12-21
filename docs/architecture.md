@@ -25,7 +25,8 @@ with no agents and with history as far back as the export goes.
 - Unit cost: per vCPU-hour and per GiB-month, with discount against list price.
 
 **In scope (planned):** forecast and cost anomaly detection (BigQuery ML), utilisation (allocated vs
-used), waste in money terms, Terraform deployment, CI.
+used) and waste in money terms from Cloud Asset Inventory, Recommender and Cloud Monitoring (section 14),
+Terraform deployment, CI.
 
 **Out of scope:** managed databases' internal capacity, GKE Autopilot pod capacity, serverless, pod or
 namespace cost (needs GKE cost allocation), real-time (sub-hour) monitoring.
@@ -324,7 +325,99 @@ Estimate a run with `bq query --dry_run` (see [scheduling.md](scheduling.md)).
 Planned: Terraform for the dataset, scheduled query (`google_bigquery_data_transfer_config`) and
 service account; CI running the tests and a keyless dry-run.
 
-## 14. Architecture decisions (ADR summary)
+## 14. Planned extensions: utilisation and waste
+
+The billing export records what was **allocated** (billed while running), never what was **used** or
+whether a billed resource is doing anything. Three more sources close that gap. They are separate
+modules with their own loaders (ADR 010), added in this order: no code first.
+
+### 14.1 Which source answers what
+
+| Source | Tells you | How it reaches BigQuery | Cadence and history | Prerequisites and cost |
+|---|---|---|---|---|
+| **Billing detailed export** (built) | What was allocated and what it cost | Built-in export | Hourly rows; history from when the export was enabled | None beyond the export |
+| **Cloud Asset Inventory** | What exists **now** and how it is configured: state, attachments, labels, size | `exportAssets` to BigQuery (built-in export, triggered on a schedule) | Point-in-time snapshot; the API keeps ~35 days of change history, so **daily exports build longer history** | Asset Inventory viewer on the organisation; free API; small BigQuery storage |
+| **Recommender** | Google's own findings: idle VMs / disks / IPs, machine-type rightsizing, commitments, with savings estimates | BigQuery Data Transfer Service, source "Recommender" (built-in, daily) | Daily snapshots from opt-in; backfill only after opt-in | Org-level Recommendations Exporter role; **Standard or higher support package** (Basic exports commitment recommendations only) |
+| **Cloud Monitoring** | What was **used**: CPU (no agent), memory and disk (Ops Agent), GKE requests vs usage | **No built-in export**: a scheduled job calls the Monitoring API | Hourly aggregates; short metric retention, so **history starts when collection starts** | Metrics scope over the projects; API quotas and read cost |
+
+### 14.2 Cloud Asset Inventory: design
+
+**Purpose.** Find resources that are billed but idle by configuration, and keep labels clean before
+cost becomes unallocated. It complements Recommender (Google's analysis) with rules you control.
+
+**Export.** A daily job exports selected asset types for the organisation into BigQuery, one table per
+asset type, partitioned by read time:
+
+```
+gcloud asset export --organization=<ORG_ID> \
+  --content-type=resource \
+  --asset-types=compute.googleapis.com/Instance,compute.googleapis.com/Disk,compute.googleapis.com/Address,compute.googleapis.com/Snapshot \
+  --bigquery-table=projects/<PROJECT>/datasets/<DATASET>/tables/assets \
+  --per-asset-type --partition-key=read-time --output-bigquery-force
+```
+
+- **Trigger:** Cloud Scheduler → Workflows (Cloud Asset connector) or a Cloud Run job, once a day after
+  the billing refresh. The export is a long-running operation; the job waits for it to finish.
+- **Identity:** a service account with Cloud Asset Viewer on the organisation and BigQuery write
+  access on the target dataset. If the dataset is in another project, the Cloud Asset service agent
+  also needs BigQuery write access there (check the current Asset Inventory docs when deploying).
+- **Retention:** set a partition expiry on the asset tables (e.g. 400 days) to bound storage.
+
+**Waste rules (first set).** Each rule reads the latest snapshot and produces one row per finding:
+
+| Rule | Asset type | Condition (from `resource.data`) | Priced with |
+|---|---|---|---|
+| Unattached disk | Disk | no `users` (not attached to any VM) | disk size × disk unit cost per GiB-month (`v_unit_cost`) |
+| Reserved IP not in use | Address | `status = RESERVED` | the address's own billed cost (billing export) or list price |
+| Stopped VM still holding resources | Instance + Disk + Address | instance `status = TERMINATED` with attached disks or static IPs | the attached disks' and IPs' cost |
+| Old snapshot | Snapshot | older than a retention threshold, or source disk deleted | snapshot storage cost (billing export) |
+| Missing allocation labels | all types | no business-unit or environment label | the resource's cost in the last 30 days (shown as unallocated) |
+
+**Joining to cost.** Asset names look like
+`//compute.googleapis.com/projects/<project-id>/zones/<zone>/disks/<name>`, with the numeric ID in
+`resource.data`. Billing rows identify resources by `resource.name` / `resource.global_name`, which may
+use the project **number** and resource **ID** instead. The join key (ID, or project + zone + name) is
+confirmed on a real export before the rules are built (phase 1 validation).
+
+**Outputs (planned).** `waste_findings` (date, resource, asset type, rule, project, BU, environment,
+estimated monthly cost) and `v_waste_summary` (by rule, BU, month), feeding a "waste by business unit"
+dashboard page next to Recommender's savings.
+
+### 14.3 Recommender: design
+
+Built-in transfer into `recommendations_export` and `insights_export` (date-partitioned). Reports use
+the latest partition; savings come from `primary_impact.cost_projection.cost` (`units` + `nanos`,
+negative = saving), joined to BU labels on the project number (`cloud_entity_id`). Data passes through
+a global region during export: check residency rules before enabling. Planned output:
+`v_recommender_savings` (by recommender type, BU, priority).
+
+### 14.4 Cloud Monitoring exporter: design
+
+A Cloud Run job, scheduled daily, calls `timeSeries.list` for 6–8 metrics across the metrics scope,
+aligned per hour (mean and p95), and writes `utilisation_hourly` (partitioned by date). First metrics:
+VM CPU utilisation (hypervisor, no agent); GKE container CPU / memory request and usage, node
+allocatable; then VM memory and disk where the Ops Agent runs, with agent coverage reported.
+Waste cost = (allocated − p95 used) × unit cost.
+
+### 14.5 Data flow with the extensions
+
+```mermaid
+flowchart LR
+  BILL[("Billing export")] --> CAP["capacity + cost<br/>(built)"]
+  CAI[("Asset Inventory<br/>daily export")] --> WR["waste rules"]
+  REC[("Recommender<br/>daily transfer")] --> RS["recommender savings"]
+  MON["Monitoring API"] --> JOB["exporter job<br/>(Cloud Run)"] --> UT[("utilisation_hourly")]
+  CAP --> UC["v_unit_cost"]
+  UC --> WR
+  UC --> WC["waste cost =<br/>(allocated − p95 used) × unit cost"]
+  UT --> WC
+  CAP --> WC
+  WR --> DASH["Looker Studio:<br/>waste and savings by BU"]
+  RS --> DASH
+  WC --> DASH
+```
+
+## 15. Architecture decisions (ADR summary)
 
 | ADR | Decision | Alternatives considered | Rationale |
 |---|---|---|---|
@@ -339,8 +432,10 @@ service account; CI running the tests and a keyless dry-run.
 | 009 | **Trailing reload window widened at month start** | Fixed window | Captures late credits for the closed month at modest extra scan |
 | 010 | **Utilisation as a separate module, no-code sources first** (Recommender, Asset Inventory, then a Monitoring exporter) | Fold monitoring into the billing pipeline | Different source, cadence and retention; Monitoring has no built-in BigQuery export |
 | 011 | **Looker Studio** as the reference BI | Other BI tools | Free, native BigQuery connector; any BI tool can read the views |
+| 012 | **Daily Asset Inventory exports to BigQuery** for configuration-based waste rules | Asset Inventory API history only; Recommender only | API history is ~35 days; own rules cover cases Recommender doesn't (labels, stopped VMs holding resources) and need no support tier |
+| 013 | **Waste priced with the toolkit's own unit cost** | List prices; Recommender estimates only | One consistent cost basis across capacity, waste and savings; Recommender estimates shown alongside, not mixed in |
 
-## 15. Risks and open questions
+## 16. Risks and open questions
 
 | Risk | Impact | Mitigation |
 |---|---|---|
@@ -350,13 +445,15 @@ service account; CI running the tests and a keyless dry-run.
 | Very large exports | Slow or costly backfill | Month-by-month backfill; dry-runs |
 | Misreading peaks or partial months | Wrong decisions | Labels in views and dashboards: "busiest-hour average", "to date" |
 | Not yet validated on a production export | Unknown defects | Phase 1 of the roadmap: validate, then record it in the README |
+| Asset Inventory and billing identify resources differently | Waste rows can't be priced | Confirm the join key on a real export before building the rules |
+| Recommender export needs a paid support tier | No Recommender data on Basic support | Asset Inventory rules and the Monitoring exporter still work |
 
-## 16. Roadmap
+## 17. Roadmap
 
 See [ROADMAP.md](../ROADMAP.md): phase 1 correctness, phase 2 forecasting / anomalies / FOCUS,
 phase 3 CI and Terraform, phase 4 utilisation and waste cost.
 
-## 17. Glossary
+## 18. Glossary
 
 | Term | Meaning |
 |---|---|
