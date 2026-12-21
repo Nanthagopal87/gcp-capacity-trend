@@ -118,6 +118,9 @@ assistant? [CLAUDE.md](CLAUDE.md) lists the repo's rules and design invariants.
 Written against the documented billing-export schema; **not yet validated on a production export**.
 Run step 00 and the checks in 07 on your own data, and please open an issue for SKUs the rules miss.
 What's next (validation, forecasting, CI, Terraform, utilisation): [ROADMAP.md](ROADMAP.md).
+Design document as Word and PDF (for sharing offline): release
+[docs-2026-12-21](https://github.com/Nanthagopal87/gcp-capacity-trend/releases/tag/docs-2026-12-21);
+the source, which may be newer, is [docs/architecture.md](docs/architecture.md).
 
 ## Licence
 
