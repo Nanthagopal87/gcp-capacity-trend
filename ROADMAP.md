@@ -23,21 +23,24 @@ Proposed next steps, in suggested order. Nothing here is built yet; ideas and is
 8. **Summary tables** (week and month grains materialised) so dashboards stay fast and cheap.
 9. **Cost anomaly detection** on daily cost by service and business unit (BigQuery ML `ML.DETECT_ANOMALIES`).
 10. **Driver-based forecast** option: business volume × unit cost, next to the trend forecast.
-11. **Docs: FinOps mapping.** How the outputs map to FinOps Framework capabilities (allocation, reporting,
+11. **Commitment effectiveness:** utilisation, coverage, effective savings rate and unused commitment
+    cost per billing account × region × resource type, plus commitment headroom from the hourly
+    baseline (minimum or 10th percentile over 30–90 days). Design: [docs/architecture.md](docs/architecture.md) § 14.5.
+12. **Docs: FinOps mapping.** How the outputs map to FinOps Framework capabilities (allocation, reporting,
     unit economics, forecasting, workload optimisation) and to FOCUS.
 
 ## Phase 3 · Engineering
-12. **CI** on GitHub Actions running the tests, with a status badge; optional SQL lint (sqlfluff).
-13. **Terraform deployment:** dataset, scheduled query, least-privilege service account.
-14. **First release** (`v0.1.0`), CHANGELOG, issue template for unclassified SKUs.
-15. **CI dry-run** against a lab project using Workload Identity Federation (no keys).
+13. **CI** on GitHub Actions running the tests, with a status badge; optional SQL lint (sqlfluff).
+14. **Terraform deployment:** dataset, scheduled query, least-privilege service account.
+15. **First release** (`v0.1.0`), CHANGELOG, issue template for unclassified SKUs.
+16. **CI dry-run** against a lab project using Workload Identity Federation (no keys).
 
 ## Phase 4 · Utilisation (future)
 The billing export shows what was **allocated**, not what was **used**. This phase adds usage, finds idle
 and oversized resources, and prices them with the unit cost already computed here:
 waste cost = (allocated − p95 used) × unit cost. Sources, no-code first:
 
-16. **Recommender export to BigQuery** (built in, via the BigQuery Data Transfer Service, source
+17. **Recommender export to BigQuery** (built in, via the BigQuery Data Transfer Service, source
     "Recommender"). Needs the Recommendations Exporter role at organisation level and BigQuery admin on
     the target. Daily snapshots of recommendations and insights (idle VMs, disks and IPs, machine-type
     rightsizing, commitments, GKE) for projects, folders and billing accounts, with savings estimates
@@ -47,16 +50,16 @@ waste cost = (allocated − p95 used) × unit cost. Sources, no-code first:
     **Needs a Standard, Enhanced or Premium support package:** on Basic support only committed use
     discount recommendations are exported. Recommendations are free (except Firewall Insights); the
     BigQuery storage and queries are small.
-17. **Waste checks from Cloud Asset Inventory** (scheduled export to BigQuery): unattached disks, reserved
+18. **Waste checks from Cloud Asset Inventory** (scheduled export to BigQuery): unattached disks, reserved
     but unused IP addresses, stopped VMs still carrying disks or IPs, resources missing the business-unit
     or environment label, each priced with the unit cost.
-18. **VM CPU from Cloud Monitoring** (hypervisor metric, no agent needed): allocated vs used, daily mean
+19. **VM CPU from Cloud Monitoring** (hypervisor metric, no agent needed): allocated vs used, daily mean
     and p95.
-19. **GKE requested vs allocatable vs used** CPU and memory (GKE system metrics): packing waste and
+20. **GKE requested vs allocatable vs used** CPU and memory (GKE system metrics): packing waste and
     over-requesting per cluster and namespace.
-20. **VM memory and disk use** where the Ops Agent runs, with agent coverage reported alongside.
+21. **VM memory and disk use** where the Ops Agent runs, with agent coverage reported alongside.
 
-Cloud Monitoring has **no built-in export to BigQuery**, so items 18–20 need a small separate module: a
+Cloud Monitoring has **no built-in export to BigQuery**, so items 19–21 need a small separate module: a
 scheduled job (e.g. Cloud Scheduler + Cloud Run job) calling the Monitoring API for 6–8 metrics, hourly
 mean and p95, into a partitioned table. Google's reference architecture "Cloud Monitoring metric export"
 describes the pattern. Metric retention is short, so **utilisation history starts when collection

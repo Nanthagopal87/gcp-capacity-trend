@@ -24,7 +24,7 @@ with no agents and with history as far back as the export goes.
 - Cost of all services: gross, list, credits by type, net; by service, business unit, environment.
 - Unit cost: per vCPU-hour and per GiB-month, with discount against list price.
 
-**In scope (planned):** forecast and cost anomaly detection (BigQuery ML), utilisation (allocated vs
+**In scope (planned):** forecast and cost anomaly detection (BigQuery ML), commitment effectiveness, utilisation (allocated vs
 used) and waste in money terms from Cloud Asset Inventory, Recommender and Cloud Monitoring (section 14),
 Terraform deployment, CI.
 
@@ -56,6 +56,7 @@ namespace cost (needs GKE cost allocation), real-time (sub-hour) monitoring.
 | FR8 | Data-quality checks: unclassified SKUs, missing days, invoice match, unit-cost sanity | Built |
 | FR9 | Forecast capacity and cost; flag cost anomalies | Planned |
 | FR10 | Utilisation (allocated vs used) and waste cost | Planned |
+| FR11 | Commitment effectiveness: utilisation, coverage, savings rate, unused commitment cost; commitment headroom from the hourly baseline | Planned |
 
 ### Non-functional
 | ID | Requirement | How it is met |
@@ -399,7 +400,37 @@ VM CPU utilisation (hypervisor, no agent); GKE container CPU / memory request an
 allocatable; then VM memory and disk where the Ops Agent runs, with agent coverage reported.
 Waste cost = (allocated − p95 used) × unit cost.
 
-### 14.5 Data flow with the extensions
+### 14.5 Commitment effectiveness
+
+**Purpose.** Show whether committed use discounts are working: are we using what we bought, are we
+committing enough, what do they save, and what is wasted.
+
+| Measure | Question | Formula (per billing account × region × resource type; day or month) |
+|---|---|---|
+| Utilisation | Using what we bought? | covered usage ÷ committed amount |
+| Coverage | Committing enough? | covered usage ÷ eligible usage (covered + on-demand) |
+| Effective savings rate | What did they save? | savings ÷ on-demand-equivalent cost |
+| Unused commitment cost | What was wasted? | commitment fee × (1 − utilisation) |
+
+**Source data (billing export only).**
+- **Resource-based commitments:** fee rows ("Commitment v1: Cpu / Ram in <region> …") carry the
+  committed amount in core-seconds or byte-seconds; usage rows carry `COMMITTED_USAGE_DISCOUNT`
+  credits. Covered usage ≈ usage × (−credit ÷ on-demand cost of the row).
+- **Spend-based commitments:** committed in money per hour; utilisation = covered eligible spend ÷
+  commitment. The way these appear in the export has been changing: confirm with checks 11 (a) and
+  (b) before building.
+- **Scope:** commitments can be shared across the billing account, so measure at **billing account ×
+  region × resource type**, never per project.
+
+**Commitment headroom.** From `capacity_hourly`: the minimum (or 10th percentile) of hourly usage per
+region and machine family over the last 30–90 days is the always-on baseline. Baseline − committed =
+**room to commit more** (positive) or **over-committed** (negative). Recommender's commitment
+recommendations (exported even on Basic support) are shown alongside as a second opinion.
+
+**Outputs (planned).** `v_commitment_effectiveness` and `v_commitment_headroom`. Validate once against
+the Cloud Billing console's committed use discount analysis report.
+
+### 14.6 Data flow with the extensions
 
 ```mermaid
 flowchart LR
@@ -434,6 +465,7 @@ flowchart LR
 | 011 | **Looker Studio** as the reference BI | Other BI tools | Free, native BigQuery connector; any BI tool can read the views |
 | 012 | **Daily Asset Inventory exports to BigQuery** for configuration-based waste rules | Asset Inventory API history only; Recommender only | API history is ~35 days; own rules cover cases Recommender doesn't (labels, stopped VMs holding resources) and need no support tier |
 | 013 | **Waste priced with the toolkit's own unit cost** | List prices; Recommender estimates only | One consistent cost basis across capacity, waste and savings; Recommender estimates shown alongside, not mixed in |
+| 014 | **Commitment effectiveness measured at billing account × region × resource type**, sized from the hourly baseline | Per-project measures; monthly averages | Shared commitments apply anywhere in the billing account; the hourly minimum is the safe commitment level, a monthly average over-commits |
 
 ## 16. Risks and open questions
 
