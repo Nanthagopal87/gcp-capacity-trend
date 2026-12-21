@@ -45,7 +45,7 @@ dependency beyond the Python standard library.
 | `render.py`, `render.ps1`, `render.sh` | Three equivalent renderers (Windows, PowerShell-only laptops, bash/Cloud Shell) |
 | `tests/test_render.py` | Standard-library tests for the renderers |
 | `tests/test_sql_static.py` | Static SQL checks: every used object is created, export reads are partition-filtered |
-| `docs/` | `method.md` (why ÷ 3600, peaks), `scheduling.md` (cost, schedule), `looker-studio.md` |
+| `docs/` | `architecture.md` (ADD: system design, data model, ADRs; keep it in step with SQL changes), `method.md` (why ÷ 3600, peaks), `scheduling.md` (cost, schedule), `looker-studio.md` |
 | `examples/dashboard-preview.html` | Self-contained mock-up of the Looker Studio report, capacity and cost sections (generated data, no external scripts, no currency shown); screenshots `dashboard-preview-*.jpg` |
 
 ## Design invariants (keep these true when changing SQL)

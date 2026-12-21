@@ -71,7 +71,8 @@ Then run, in the BigQuery console or with `bq query --use_legacy_sql=false < out
 Order: 0 → 1 → 2 → 3 → 8 → 9 → 4 (backfill both) → 6 → 10 → schedule 5 → checks 7 and 11. Step 4 and
 step 5 call both procedures.
 
-Scheduling and cost: [docs/scheduling.md](docs/scheduling.md). Dashboard recipes:
+Design (context, components, data flow, data model, security, cost, ADRs):
+[docs/architecture.md](docs/architecture.md). Scheduling and cost: [docs/scheduling.md](docs/scheduling.md). Dashboard recipes:
 [docs/looker-studio.md](docs/looker-studio.md). Example output (made-up numbers):
 [examples/sample_output.md](examples/sample_output.md).
 
