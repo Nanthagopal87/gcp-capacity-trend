@@ -178,19 +178,21 @@ sequenceDiagram
   S->>S: window = last REPROCESS_DAYS days<br/>(from the 1st of last month if today ≤ 7th)
   S->>P1: CALL load_capacity(start, end)
   P1->>F: SELECT hourly rows for the window
-  F->>E: read partitions ≥ start − EXPORT_LAG_DAYS
+  F->>E: read partitions from start − EXPORT_LAG_DAYS to end + LATE_ROW_DAYS
   E-->>F: usage + cost rows (Compute Engine)
   F-->>P1: hourly allocation + cost by dimension
   P1->>T: transaction: delete window, insert capacity_daily and capacity_org_daily
   S->>P2: CALL load_cost(start, end)
-  P2->>E: read partitions ≥ start − EXPORT_LAG_DAYS (all services)
+  P2->>E: read the same partition range (all services)
   P2->>T: transaction: delete window, insert cost_daily
   Note over T: Views compute grains on read, Looker reads views only
 ```
 
 ### 6.2 Backfill
-`04_backfill.sql` calls both procedures from `BACKFILL_START` to yesterday. Large exports are loaded
-month by month to bound each job's scan. Re-running any range is safe (NFR3).
+`04_backfill.sql` calls both procedures from `BACKFILL_START` to yesterday; any other range is loaded by
+calling the procedures with its dates. Each call reads only its range's partitions (plus
+`EXPORT_LAG_DAYS` before and `LATE_ROW_DAYS` after), so large exports can be loaded month by month at
+no extra scan. Re-running any range is safe (NFR3).
 
 ## 7. Data model
 
@@ -298,7 +300,7 @@ Details and caveats: [method.md](method.md).
 | Driver | Typical size | Control |
 |---|---|---|
 | Daily refresh scan | ≈ (REPROCESS_DAYS + EXPORT_LAG_DAYS) days of export, read twice (capacity, cost); 5–6 weeks during the first 7 days of a month | `_PARTITIONTIME` filter in every export read |
-| Backfill | One pass over the export from `BACKFILL_START`, twice | Dry-run first; load month by month |
+| Backfill | One pass over the export from `BACKFILL_START`, twice | Dry-run first; partition filter bounded on both sides, so month-by-month loads cost the same as one |
 | Storage | Result tables: a small fraction of the export | Partitioned; optional partition expiry |
 | Dashboards | Read views over small tables | Never point Looker at the export |
 

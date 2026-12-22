@@ -10,7 +10,8 @@
 -- credits = sum of the credits array (negative); net_cost = gross_cost + credits. Commitment fees are
 -- separate SKUs and are NOT here: see cost_daily (08-10).
 --
--- Reads only export partitions from (start_date - EXPORT_LAG_DAYS) onward, so callers control cost.
+-- Reads only export partitions from (start_date - EXPORT_LAG_DAYS) up to (end_date + LATE_ROW_DAYS), so the
+-- scan grows with the requested range, not with the age of the range (loading an old month is cheap).
 
 CREATE OR REPLACE TABLE FUNCTION `${TARGET_DATASET}.capacity_hourly`(start_date DATE, end_date DATE) AS
 WITH base AS (
@@ -32,6 +33,7 @@ WITH base AS (
     (SELECT IFNULL(SUM(c.amount), 0) FROM UNNEST(credits) AS c)                         AS credit_amount
   FROM `${BILLING_TABLE}`
   WHERE _PARTITIONTIME >= TIMESTAMP(DATE_SUB(start_date, INTERVAL ${EXPORT_LAG_DAYS} DAY))
+    AND _PARTITIONTIME <  TIMESTAMP(DATE_ADD(end_date, INTERVAL ${LATE_ROW_DAYS} DAY))
     AND DATE(usage_start_time, '${TIMEZONE}') BETWEEN start_date AND end_date
     AND service.description = 'Compute Engine'
     AND NOT REGEXP_CONTAINS(sku.description, r'(?i)commitment|sole tenancy|licen[cs]e')

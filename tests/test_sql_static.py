@@ -31,6 +31,14 @@ class SqlStaticTest(unittest.TestCase):
             if "${BILLING_TABLE}" in text:
                 self.assertIn("_PARTITIONTIME", text, f"{name} reads the export without a partition filter")
 
+    def test_loaders_bound_the_scan_on_both_sides(self):
+        # Loading an old range must not scan every partition up to today.
+        for name in ("01_fn_capacity_hourly.sql", "09_proc_load_cost.sql"):
+            text = FILES[name]
+            self.assertIn("_PARTITIONTIME >= TIMESTAMP(DATE_SUB(start_date", text, f"{name}: no lower bound")
+            self.assertIn("_PARTITIONTIME <  TIMESTAMP(DATE_ADD(end_date, INTERVAL ${LATE_ROW_DAYS} DAY))",
+                          text, f"{name}: no upper bound")
+
     def test_core_objects_exist(self):
         joined = "\n".join(FILES.values())
         for obj in ("capacity_hourly", "capacity_daily", "capacity_org_daily", "load_capacity",

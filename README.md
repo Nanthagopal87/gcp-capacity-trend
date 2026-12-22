@@ -55,11 +55,11 @@ Then run, in the BigQuery console or with `bq query --use_legacy_sql=false < out
 
 | Step | File | Run | What it does |
 |---|---|---|---|
-| 0 | `00_discover_skus.sql` | first, once | Lists Compute Engine SKUs and units, and how the rules classify them |
+| 0 | `00_discover_skus.sql` | first, once | Lists Compute Engine SKUs and how the rules classify them, the project label keys in use, and whether the GKE cluster label is found |
 | 1 | `01_fn_capacity_hourly.sql` | once | Table function `capacity_hourly(start, end)`: hourly allocation by dimension |
 | 2 | `02_tables.sql` | once | Tables `capacity_daily` (detail) and `capacity_org_daily` (org totals, true peaks) |
 | 3 | `03_proc_load_capacity.sql` | once | Procedure `load_capacity(start, end)`: idempotent delete + insert |
-| 4 | `04_backfill.sql` | once | Loads history from `BACKFILL_START` |
+| 4 | `04_backfill.sql` | once | Loads history from `BACKFILL_START`; any other range: call the procedures with your dates ([scheduling](docs/scheduling.md#loading-a-specific-range)) |
 | 5 | `05_daily_refresh.sql` | **scheduled, daily** | Reloads the last `REPROCESS_DAYS` days (late billing rows) |
 | 6 | `06_views_trend.sql` | once | `v_capacity_trend_org` (avg + true peak) and `v_capacity_trend_breakdown` (avg) |
 | 7 | `07_checks.sql` | after first load | Unclassified usage, reconciliation with a live count, missing days |

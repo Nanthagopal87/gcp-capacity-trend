@@ -55,7 +55,8 @@ dependency beyond the Python standard library.
 - **Peaks are not additive.** Org peaks come from the org-wide hourly total (`capacity_org_daily`);
   the breakdown view exposes averages only. Don't add a "peak" to breakdowns by summing.
 - **Scan control:** everything that reads the export goes through `capacity_hourly(start, end)` or
-  `load_cost(start, end)`, both filtering `_PARTITIONTIME >= start - EXPORT_LAG_DAYS`. Never add a
+  `load_cost(start, end)`, both filtering `_PARTITIONTIME` between `start - EXPORT_LAG_DAYS` and
+  `end + LATE_ROW_DAYS` (a test enforces both bounds, so old ranges stay cheap). Never add a
   query that scans the whole export without a partition filter (00, 07 and 11 limit to a few days or
   one invoice month; a test enforces that every export read mentions `_PARTITIONTIME`).
 - **Costs add up; peaks don't.** Cost columns are sums everywhere. Unit cost is always SUM(cost) ÷

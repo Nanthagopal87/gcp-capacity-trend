@@ -1,6 +1,6 @@
 -- 09 · Procedure: (re)load cost_daily for a usage-date range. Safe to re-run (delete + insert in one
 -- transaction). Called by the backfill (04) and the daily refresh (05).
--- Reads only export partitions from (start_date - EXPORT_LAG_DAYS) onward.
+-- Reads only export partitions from (start_date - EXPORT_LAG_DAYS) up to (end_date + LATE_ROW_DAYS).
 
 CREATE OR REPLACE PROCEDURE `${TARGET_DATASET}.load_cost`(start_date DATE, end_date DATE)
 BEGIN
@@ -46,6 +46,7 @@ BEGIN
           'DISCOUNT', 'SUBSCRIPTION_BENEFIT', 'RESELLER_MARGIN', 'PROMOTION', 'FREE_TIER'))  AS cr_other
     FROM `${BILLING_TABLE}`
     WHERE _PARTITIONTIME >= TIMESTAMP(DATE_SUB(start_date, INTERVAL ${EXPORT_LAG_DAYS} DAY))
+      AND _PARTITIONTIME <  TIMESTAMP(DATE_ADD(end_date, INTERVAL ${LATE_ROW_DAYS} DAY))
       AND DATE(usage_start_time, '${TIMEZONE}') BETWEEN start_date AND end_date
   ),
   tagged AS (
